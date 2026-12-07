@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Establishment {
+  id                  String   @id @default(cuid())
+  name                String
+  currency            String   @default("TND")
+  currencyDecimals    Int      @default(3)
+  fiscalStampMillimes Int      @default(1000)
+  address             String   @default("Tunis, Tunisie")
+  phone               String   @default("+216 71 000 000")
+  taxId               String   @default("5512900/F/M/000")
+  createdAt           DateTime @default(now())
+
+  users      User[]
+  categories Category[]
+  products   Product[]
+  orders     Order[]
+}
+
+model User {
+  id              String        @id @default(cuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  name            String
+  role            String        @default("CASHIER") // OWNER | CASHIER | KITCHEN
+  pinCode         String
+  isActive        Boolean       @default(true)
+
+  orders Order[]
+}
+
+model Category {
+  id              String        @id @default(cuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  nameFr          String
+  nameAr          String
+  nameEn          String
+  color           String        @default("#dc2626")
+  sortOrder       Int           @default(0)
+  taxRateBps      Int           @default(1300)
+
+  products Product[]
+}
+
+model Product {
+  id                String        @id @default(cuid())
+  establishmentId   String
+  establishment     Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  categoryId        String
+  category          Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  nameFr            String
+  nameAr            String
+  nameEn            String
+  priceMillimes     Int
+  taxRateBps        Int           @default(1300)
+  isComboEligible   Boolean       @default(false)
+  comboUpgradeDelta Int           @default(5500) // +5,500 DT pour Menu Frites + Boisson
+  stockQuantity     Int           @default(100)
+  isAvailable       Boolean       @default(true)
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id                  String        @id @default(cuid())
+  establishmentId     String
+  establishment       Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  userId              String?
+  user                User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clientOrderId       String        @unique
+  callNumber          Int // Numéro d'appel client (ex: #42)
+  channel             String        @default("COUNTER") // COUNTER | TAKEAWAY | DELIVERY
+  kdsStatus           String        @default("TO_PREPARE") // TO_PREPARE | PREPARING | READY | SERVED
+  isPaid              Boolean       @default(true)
+  subtotalHtMillimes  Int
+  taxMillimes         Int
+  discountMillimes    Int           @default(0)
+  fiscalStampMillimes Int           @default(0)
+  totalMillimes       Int
+  createdAt           DateTime      @default(now())
+
+  items    OrderItem[]
+  payments Payment[]
+}
+
+model OrderItem {
+  id                  String  @id @default(cuid())
+  orderId             String
+  order               Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product @relation(fields: [productId], references: [id])
+  productNameSnapshot String
+  isCombo             Boolean @default(false)
+  optionsSummary      String  @default("")
+  quantity            Int
+  unitPriceMillimes   Int
+  taxRateBps          Int
+  lineTotalMillimes   Int
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method           String // CASH | CARD_TPE | MIXED
+  amountMillimes   Int
+  tenderedMillimes Int      @default(0)
+  changeMillimes   Int      @default(0)
+  createdAt        DateTime @default(now())
+}
